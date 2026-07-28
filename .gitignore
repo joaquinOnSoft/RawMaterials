@@ -1,0 +1,9 @@
+# Virtual environment
+.venv/
+
+# idea folder, uncomment if you don't need it
+.idea
+# Personal configuration
+src/.env
+# output for tests
+output/
