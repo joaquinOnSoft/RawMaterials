@@ -2,7 +2,7 @@
 # Raw Materials
 
 Consulta el precio histórico de una materia prima (o cualquier ticker
-soportado por Tiingo) en un rango de fechas dado, y genera un fichero
+soportado por [Tiingo](https://www.tiingo.com/documentation/end-of-day))) en un rango de fechas dado, y genera un fichero
 de texto por cada día con la cotización correspondiente.
 
 Opciones:
@@ -27,4 +27,23 @@ por la variable de entorno DOTENV_PATH) con la variable:
     TIINGO_API_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
-Ver: https://www.tiingo.com/documentation/end-of-day
+Genera un fichero por cada día incluido en el rango de fechas indicado.
+El fichero tiene este aspecto, i.e. `XAGUSD-20220102.txt`:
+
+```
+Ticker: XAGUSD
+Currency: USD
+Date: 2022-01-02T00:00:00.000Z
+Close: 23.292
+High: 23.407
+Low: 23.286
+Open: 23.3525
+Volume: 0
+Adj Close: 23.292
+Adj High: 23.407
+Adj Low: 23.286
+Adj Open: 23.3525
+Adj Volume: 0
+Div Cash: 0.0
+Split Factor: 1.0
+```
