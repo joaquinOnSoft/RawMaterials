@@ -7,13 +7,11 @@ soportado por Tiingo) en un rango de fechas dado, y genera un fichero
 de texto por cada día con la cotización correspondiente.
 
 Uso:
-    python tiingo_quotes.py [-s YYYYMMDD] [-e YYYYMMDD] [-t TICKER] [-o DIR]
+    python tiingo_quotes.py [-s YYYYMMDD] [-e YYYYMMDD] [-t TICKER] [-o DIR] [-f {txt,pdf}]
 
 Requiere un fichero .env (en el directorio actual o en el path indicado
 por la variable de entorno DOTENV_PATH) con la variable:
     TIINGO_API_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-
-Ver: https://www.tiingo.com/documentation/end-of-day
 """
 
 from __future__ import annotations
@@ -21,16 +19,21 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import requests
 from dotenv import load_dotenv
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
 
 API_BASE_URL = "https://api.tiingo.com/tiingo/daily"
 DATE_INPUT_FORMAT = "%Y%m%d"
 DATE_API_FORMAT = "%Y-%m-%d"
+VALID_OUTPUT_FORMATS = ("txt", "pdf")
 
 
 class TiingoAPIError(Exception):
@@ -55,8 +58,7 @@ class TiingoClient:
         Obtiene las cotizaciones diarias de un ticker entre dos fechas.
 
         Args:
-            ticker: Código del activo (ej. "XAUUSD"). xauusd (Gold / US Dollar),
-            xagusd (Silver / US Dollar), xptusd (Platinum / US Dollar)
+            ticker: Código del activo (ej. "XAUUSD").
             start_date: Fecha de inicio del rango.
             end_date: Fecha de fin del rango.
 
@@ -97,8 +99,8 @@ class TiingoClient:
         return data
 
 
-class QuoteFileWriter:
-    """Genera los ficheros de texto con las cotizaciones diarias."""
+class QuoteFileWriter(ABC):
+    """Clase base para los distintos formatos de fichero de cotización."""
 
     FIELD_LABELS = (
         ("Ticker", "ticker"),
@@ -124,11 +126,10 @@ class QuoteFileWriter:
 
     def write_quote(self, ticker: str, currency: str, quote: dict[str, Any]) -> Path:
         """
-        Escribe un fichero de texto con la cotización de un día concreto.
+        Escribe el fichero con la cotización de un día concreto.
 
         Args:
-            ticker: Código del activo. xauusd (Gold / US Dollar),
-            xagusd (Silver / US Dollar), xptusd (Platinum / US Dollar)
+            ticker: Código del activo.
             currency: Divisa de la cotización.
             quote: Diccionario con los datos diarios devueltos por la API.
 
@@ -136,17 +137,89 @@ class QuoteFileWriter:
             Ruta del fichero generado.
         """
         quote_date = datetime.strptime(quote["date"], "%Y-%m-%dT%H:%M:%S.%fZ")
-        file_name = f"{ticker}-{quote_date.strftime(DATE_INPUT_FORMAT)}.txt"
+        file_name = f"{ticker}-{quote_date.strftime(DATE_INPUT_FORMAT)}.{self.file_extension}"
         file_path = self._output_dir / file_name
-
         values = {**quote, "ticker": ticker, "currency": currency}
 
-        lines = [
-            f"{label}: {values.get(key)}" for label, key in self.FIELD_LABELS
+        self._write(file_path, values)
+        return file_path
+
+    @property
+    @abstractmethod
+    def file_extension(self) -> str:
+        """Extensión (sin punto) del fichero generado por esta implementación."""
+
+    @abstractmethod
+    def _write(self, file_path: Path, values: dict[str, Any]) -> None:
+        """Escribe en `file_path` los datos de `values` en el formato concreto."""
+
+
+class TxtQuoteFileWriter(QuoteFileWriter):
+    """Genera un fichero de texto plano por cada día de cotización."""
+
+    file_extension = "txt"
+
+    def _write(self, file_path: Path, values: dict[str, Any]) -> None:
+        lines = [f"{label}: {values.get(key)}" for label, key in self.FIELD_LABELS]
+        file_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+class PdfQuoteFileWriter(QuoteFileWriter):
+    """Genera un fichero PDF con los datos de cotización en formato tabla."""
+
+    file_extension = "pdf"
+
+    def _write(self, file_path: Path, values: dict[str, Any]) -> None:
+        table_data = [
+            [label, str(values.get(key))] for label, key in self.FIELD_LABELS
         ]
 
-        file_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        return file_path
+        table = Table(table_data, colWidths=[150, 300])
+        table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2E4053")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTNAME", (0, 1), (0, -1), "Helvetica-Bold"),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.whitesmoke, colors.white]),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ALIGN", (1, 0), (1, -1), "LEFT"),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+
+        doc = SimpleDocTemplate(str(file_path), pagesize=letter)
+        doc.build([table])
+
+
+def create_quote_file_writer(output_format: str, output_dir: Path) -> QuoteFileWriter:
+    """
+    Factoría que devuelve la implementación de `QuoteFileWriter` adecuada.
+
+    Args:
+        output_format: Formato de salida ("txt" o "pdf").
+        output_dir: Directorio donde se escribirán los ficheros.
+
+    Returns:
+        Instancia de `QuoteFileWriter` correspondiente al formato indicado.
+
+    Raises:
+        ValueError: Si el formato no está soportado.
+    """
+    writers: dict[str, type[QuoteFileWriter]] = {
+        "txt": TxtQuoteFileWriter,
+        "pdf": PdfQuoteFileWriter,
+    }
+    try:
+        writer_class = writers[output_format]
+    except KeyError as exc:
+        raise ValueError(f"Formato de salida no soportado: '{output_format}'.") from exc
+
+    return writer_class(output_dir=output_dir)
 
 
 class TiingoQuoteDownloader:
@@ -246,6 +319,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=Path.cwd(),
         help="Directorio donde se escribirán los ficheros. Por defecto, el directorio actual.",
     )
+    parser.add_argument(
+        "-f",
+        "--format",
+        dest="format",
+        choices=VALID_OUTPUT_FORMATS,
+        default="txt",
+        help='Formato del fichero de salida ("txt" o "pdf"). Por defecto "txt".',
+    )
     return parser
 
 
@@ -269,12 +350,12 @@ def main() -> int:
         )
 
     client = TiingoClient(api_token=api_token)
-    writer = QuoteFileWriter(output_dir=args.output)
+    writer = create_quote_file_writer(output_format=args.format, output_dir=args.output)
     downloader = TiingoQuoteDownloader(client=client, writer=writer)
 
     try:
         generated_files = downloader.run(
-            ticker=args.ticker.upper(), start_date=args.start, end_date=args.end
+            ticker=args.ticker, start_date=args.start, end_date=args.end
         )
     except TiingoAPIError as exc:
         print(f"Error: {exc}", file=sys.stderr)

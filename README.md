@@ -13,6 +13,7 @@ Opciones:
   - `-t TICKER`, `--ticker TICKER`: Ticker de la materia prima a consultar. Por defecto "XAUUSD". Otros valores:  
      XAUUSD (Gold / US Dollar), XAGUSD (Silver / US Dollar), XPTUSD (Platinum / US Dollar)
   - `-o OUTPUT`, `--output OUTPUT`: Directorio donde se escribirán los ficheros. Por defecto, el directorio actual.
+  - `--fornat FORMAT`o `-f FORMAT`: Formato de salida. Posibles valores `txt` o `pdf`. Por defecto, `txt`
 
 Uso:
 
