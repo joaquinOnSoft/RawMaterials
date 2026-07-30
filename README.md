@@ -30,7 +30,7 @@ por la variable de entorno DOTENV_PATH) con la variable:
 
 Genera un fichero por cada día incluido en el rango de fechas indicado, el cual incluye los siguientes campos:
 
-| Field Name  | JSON Field  | Data Type | Description                                                                                     |                                                                                             |
+| Field Name  | JSON Field  | Data Type | Description                                                                                     |
 | ----------- | ----------- | --------- | ----------------------------------------------------------------------------------------------- |
 | Date        | date        | date      | The date this data pertains to.                                                                 |
 | Open        | open        | float     | The opening price for the asset on the given date.                                              |
