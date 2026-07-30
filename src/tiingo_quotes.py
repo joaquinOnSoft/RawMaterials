@@ -28,12 +28,14 @@ import requests
 from dotenv import load_dotenv
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 API_BASE_URL = "https://api.tiingo.com/tiingo/daily"
 DATE_INPUT_FORMAT = "%Y%m%d"
 DATE_API_FORMAT = "%Y-%m-%d"
 VALID_OUTPUT_FORMATS = ("txt", "pdf")
+OUNCE_NOTICE = "* All prices are listed per ounce."
 
 
 class TiingoAPIError(Exception):
@@ -139,7 +141,12 @@ class QuoteFileWriter(ABC):
         quote_date = datetime.strptime(quote["date"], "%Y-%m-%dT%H:%M:%S.%fZ")
         file_name = f"{ticker}-{quote_date.strftime(DATE_INPUT_FORMAT)}.{self.file_extension}"
         file_path = self._output_dir / file_name
-        values = {**quote, "ticker": ticker, "currency": currency}
+        values = {
+            **quote,
+            "ticker": ticker,
+            "currency": currency,
+            "date": quote_date.strftime(DATE_API_FORMAT),
+        }
 
         self._write(file_path, values)
         return file_path
@@ -161,6 +168,8 @@ class TxtQuoteFileWriter(QuoteFileWriter):
 
     def _write(self, file_path: Path, values: dict[str, Any]) -> None:
         lines = [f"{label}: {values.get(key)}" for label, key in self.FIELD_LABELS]
+        lines.append("")
+        lines.append(OUNCE_NOTICE)
         file_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -192,8 +201,11 @@ class PdfQuoteFileWriter(QuoteFileWriter):
             )
         )
 
+        styles = getSampleStyleSheet()
+        notice = Paragraph(OUNCE_NOTICE, styles["Normal"])
+
         doc = SimpleDocTemplate(str(file_path), pagesize=letter)
-        doc.build([table])
+        doc.build([table, Spacer(1, 12), notice])
 
 
 def create_quote_file_writer(output_format: str, output_dir: Path) -> QuoteFileWriter:
