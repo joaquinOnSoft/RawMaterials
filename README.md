@@ -18,7 +18,7 @@ Opciones:
 Uso:
 
 ```shell
-    python tiingo_quotes.py [-s YYYYMMDD] [-e YYYYMMDD] [-t TICKER] [-o DIR]
+    python tiingo_quotes.py [-s YYYYMMDD] [-e YYYYMMDD] [-t TICKER] [-o DIR] [f FORMAT]
 ```
 
 Requiere un fichero `.env` (en el directorio actual o en el path indicado
