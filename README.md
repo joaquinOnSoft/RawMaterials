@@ -28,8 +28,25 @@ por la variable de entorno DOTENV_PATH) con la variable:
     TIINGO_API_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
-Genera un fichero por cada día incluido en el rango de fechas indicado.
-El fichero tiene este aspecto, i.e. `XAGUSD-20220102.txt`:
+Genera un fichero por cada día incluido en el rango de fechas indicado, el cual incluye los siguientes campos:
+
+| Field Name  | JSON Field  | Data Type | Description                                                                                     |                                                                                             |
+| ----------- | ----------- | --------- | ----------------------------------------------------------------------------------------------- |
+| Date        | date        | date      | The date this data pertains to.                                                                 |
+| Open        | open        | float     | The opening price for the asset on the given date.                                              |
+| High        | high        | float     | The high price for the asset on the given date.                                                 |
+| Low         | low         | float     | The low price for the asset on the given date.                                                  |
+| Close       | close       | float     | The closing price for the asset on the given date.                                              |
+| Volume      | volume      | int64     | The number of shares traded for the asset.                                                      |
+| Adj Open    | adjOpen     | float     | The adjusted opening price for the asset on the given date.                                     |
+| Adj High    | adjHigh     | float     | The adjusted high price for the asset on the given date.                                        |
+| Adj. Low    | adjLow      | float     | The adjusted low price for the asset on the given date.                                         |
+| Adj. Close  | adjClose    | float     | The adjusted closing price for the asset on the given date.                                     |
+| Adj. Volume | adjVolume   | int64     | The number of shares traded for the asset.                                                      |
+| Dividend    | divCash     | float     | The dividend paid out on "date" (note that "date" will be the "exDate" for the dividend).       |
+| Split       | splitFactor | float     | The factor used to adjust prices when a company splits, reverse splits, or pays a distribution. |
+
+El fichero tiene este aspecto (para el formato txt), i.e. `XAGUSD-20220102.txt`:
 
 ```
 Ticker: XAGUSD
